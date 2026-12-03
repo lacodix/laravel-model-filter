@@ -5,6 +5,7 @@ namespace Lacodix\LaravelModelFilter\Filters;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Lacodix\LaravelModelFilter\Enums\FilterMode;
+use Lacodix\LaravelModelFilter\Exceptions\InvalidArgumentException;
 
 /**
  * @template TModel of Model
@@ -18,6 +19,29 @@ class NumericFilter extends SingleFieldFilter
 
     protected int $min;
     protected int $max;
+
+    /** @var float|'any'|null */
+    private float|string|null $inputStep = null;
+
+    /**
+     * Configure the HTML number input without changing the filter's validation or SQL.
+     */
+    public function setStep(float|string|null $step): static
+    {
+        if ($step !== null && $step !== 'any' && (!is_float($step) || !is_finite($step) || $step <= 0)) {
+            throw new InvalidArgumentException('A numeric filter step must be a positive finite number, "any", or null.');
+        }
+
+        $this->inputStep = $step;
+
+        return $this;
+    }
+
+    /** @return float|'any'|null */
+    public function getStep(): float|string|null
+    {
+        return $this->inputStep;
+    }
 
     /**
      * @param  Builder<TModel> $query

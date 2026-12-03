@@ -96,6 +96,25 @@ FilterMode::NOT_BETWEEN will also exclude posts, that have one of the both value
 
 FilterMode::NOT_BETWEEN_INCLUSIVE will include posts that have these values.
 
+## Input step
+
+Use `setStep()` to set the HTML `step` on the built-in numeric editor, for a
+single value or on both inputs of a range:
+
+```php
+(new NumericFilter('price'))
+    ->setQueryName('price')
+    ->setMode(FilterMode::BETWEEN)
+    ->setStep(0.01);
+```
+
+Pass a positive finite number for an increment or `'any'` to allow arbitrary
+decimal input. With no step configured (or `setStep(null)`), the editor omits
+the attribute and the browser uses its default step of 1. This option only
+configures the number inputs; it does not round values, add a server-side
+validation rule, or alter the query. A published numeric Blade view must render
+`getStep()` on its inputs to pick up the setting.
+
 ## Presets
 
 Instead of typing values by hand, a numeric filter can offer pre-configured values -
