@@ -23,6 +23,9 @@ jobs:
         exclude:
           - php: 8.2
             laravel: 13.*
+          # Laravel 12 still calls spl_object_hash(), deprecated in PHP 8.6.
+          - php: 8.6
+            laravel: 12.*
     name: PHP${{ matrix.php }} - L${{ matrix.laravel }} - Composer ${{ matrix.composer-version }} --${{ matrix.dependency-version }}
 
     steps:
