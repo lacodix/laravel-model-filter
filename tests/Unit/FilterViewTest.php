@@ -1,5 +1,9 @@
 <?php
 
+use Lacodix\LaravelModelFilter\Enums\FilterMode;
+use Lacodix\LaravelModelFilter\Exceptions\InvalidArgumentException;
+use Lacodix\LaravelModelFilter\Filters\NumericFilter;
+use Lacodix\LaravelModelFilter\Filters\StringFilter;
 use Lacodix\LaravelModelFilter\Support\DetachedForm;
 use Tests\Models\Post;
 
@@ -67,6 +71,46 @@ it('renders presets of a numeric filter', function () {
     // ... and the custom inputs, hidden as long as no custom values are filtered for.
     expect((string) $view)->toMatch('/id="counter_presets_custom"\s+style="display: none;"/');
 });
+
+it('renders a configured step on every numeric input', function (FilterMode $mode, int $inputCount, float|string|null $step, ?string $attribute) {
+    $filter = (new NumericFilter('price'))->setMode($mode);
+    $rules = $filter->rules();
+
+    if ($step !== null) {
+        expect($filter->setStep($step))->toBe($filter);
+    } else {
+        $filter->setStep(0.01)->setStep(null);
+    }
+
+    $html = (string) $this->blade('<x-lacodix-filter::filters.numeric :filter="$filter" />', ['filter' => $filter]);
+
+    expect(substr_count($html, 'type="number"'))->toBe($inputCount)
+        ->and($filter->rules())->toBe($rules);
+
+    if ($attribute === null) {
+        expect($html)->not->toContain('step=');
+    } else {
+        expect(preg_match_all('/type="number"\s+step="'.preg_quote($attribute, '/').'"/', $html))->toBe($inputCount);
+    }
+})->with([
+    'decimal single value' => [FilterMode::GREATER_OR_EQUAL, 1, 0.01, '0.01'],
+    'decimal range' => [FilterMode::BETWEEN, 2, 0.01, '0.01'],
+    'arbitrary decimals' => [FilterMode::BETWEEN, 2, 'any', 'any'],
+    'browser default' => [FilterMode::BETWEEN, 2, null, null],
+    'large exact step' => [FilterMode::GREATER_OR_EQUAL, 1, 100000000000001.0, '100000000000001'],
+]);
+
+it('allows filters without a step API to reuse the numeric view', function () {
+    $filter = (new StringFilter('price'))->setComponent('numeric');
+
+    $html = (string) $this->blade('<x-dynamic-component :component="$filter->component()" :filter="$filter" />', ['filter' => $filter]);
+
+    expect($html)->toContain('type="number"')->not->toContain('step=');
+});
+
+it('rejects invalid numeric input steps', function (float|string $step) {
+    (new NumericFilter('price'))->setStep($step);
+})->with([0.0, -0.01, INF, NAN, 'invalid'])->throws(InvalidArgumentException::class);
 
 it('writes preset values into the input of a single value filter', function () {
     $html = (string) $this->blade('

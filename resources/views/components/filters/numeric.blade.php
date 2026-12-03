@@ -1,11 +1,14 @@
 @php
     use Illuminate\Support\Arr;
+    use Lacodix\LaravelModelFilter\Filters\NumericFilter;
     use Lacodix\LaravelModelFilter\Support\DetachedForm;
 
     $multiple = $filter->mode->needsMultipleValues();
     $varName = $filter->queryName();
     $name = $varName . ($multiple ? '[]' : '');
     $classes = 'numeric ' . $varName;
+    $step = $filter instanceof NumericFilter ? $filter->getStep() : null;
+    $step = is_float($step) ? json_encode($step, JSON_THROW_ON_ERROR) : $step;
     $hasPresets = $filter->hasPresets();
     $presetState = $hasPresets ? $filter->presetState(request()->input($varName)) : null;
     // Ids of the inputs a preset writes its values into, in the order of the preset values.
@@ -80,6 +83,7 @@
                 class="filter-input"
                 name="{{ $name }}"
                 type="number"
+                @if ($step !== null) step="{{ $step }}" @endif
                 id="{{ $varName }}_from"
                 onchange="if (this.value && document.getElementById('{{ $varName }}_to').value || ! this.value && ! document.getElementById('{{ $varName }}_to').value) this.form.submit();"
                 value="{{ request()->input($varName, [])[0] ?? '' }}"
@@ -88,6 +92,7 @@
                 class="filter-input"
                 name="{{ $name }}"
                 type="number"
+                @if ($step !== null) step="{{ $step }}" @endif
                 id="{{ $varName }}_to"
                 onchange="if (this.value && document.getElementById('{{ $varName }}_from').value || ! this.value && ! document.getElementById('{{ $varName }}_from').value) this.form.submit();"
                 value="{{ request()->input($varName, [])[1] ?? '' }}"
@@ -97,6 +102,7 @@
                 class="filter-input"
                 name="{{ $name }}"
                 type="number"
+                @if ($step !== null) step="{{ $step }}" @endif
                 id="{{ $varName }}_value"
                 onchange="this.form.submit()"
                 value="{{ request()->input($varName, '') }}"
