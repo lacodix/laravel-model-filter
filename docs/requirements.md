@@ -3,6 +3,7 @@ title: Requirements
 weight: 2
 ---
 
-The laravel-model-filter package requires **PHP 8.1+**, **Laravel 10+**
+The package requires Laravel 12 or 13 and the PHP `intl` and `mbstring` extensions.
 
-For usage with Laravel 9 you can switch to v1.x
+- **Laravel 12:** PHP 8.2 or newer.
+- **Laravel 13:** PHP 8.3 or newer.

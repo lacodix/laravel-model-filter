@@ -3,6 +3,11 @@ title: Upgrade guide
 weight: 4
 ---
 
+## Moving from Laravel 11
+
+New package versions require Laravel 12 or 13. Upgrade Laravel before updating the package. Composer can still select
+an older compatible package release, but that does not restore security support for Laravel 11.
+
 ## from v4.6 to v4.7
 
 Version 4.7 keeps all existing public method signatures and adds literal-search functionality. It is a minor release
