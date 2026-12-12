@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Lacodix\LaravelModelFilter\Enums\FilterMode;
+use Lacodix\LaravelModelFilter\Exceptions\InvalidArgumentException;
 
 /**
  * @template TModel of Model
@@ -14,6 +15,24 @@ use Lacodix\LaravelModelFilter\Enums\FilterMode;
  */
 class BelongsToManyFilter extends BelongsToFilter
 {
+    public function relationKeyColumn(): string
+    {
+        return $this->idColumn;
+    }
+
+    public function relationTitleColumn(): string
+    {
+        return $this->titleColumn ?? throw new InvalidArgumentException('The title column must be set.');
+    }
+
+    /**
+     * @return class-string<Model>
+     */
+    public function relationModel(): string
+    {
+        return $this->relationQuery()->getModel()::class;
+    }
+
     /**
      * @param  Builder<TModel> $query
      *

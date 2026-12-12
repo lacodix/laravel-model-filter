@@ -173,8 +173,8 @@ No date values are needed for this mode.
 ### TimeframeFilterMode::NOT_CURRENT
 
 This mode finds all entries where the relation is **not currently active**. It checks that no related entry
-exists where the start date is in the past (or null) and the end date is in the future (or null).
-This is essentially the inverse of the CURRENT mode.
+exists where the start is at or before the current instant (or null) and the end is at or after that
+instant (or null). `CURRENT` uses the full day, month, or year selected by the filter precision.
 
 If values are selected, only those specific relations are checked. If no values are selected, it checks
 whether any relation is currently active.
@@ -217,6 +217,39 @@ Or if you already have a instance of a filter class, you can change it programma
 ```php
 $myFilter->setPrecision(TimeframeFilterPrecision::YEAR)
 ```
+
+## Applying an assignment overlap predicate
+
+Use `Person::filter(...)` to apply the model filter to a set of people. That path handles the filter
+payload, option validation, relation existence, and modes such as `NEVER` or `NOT_CURRENT`. Use
+`constrainOverlap()` inside a report or other query that already selects assignment rows and joins the
+relation's pivot table.
+
+```php
+// $person, $allowedTeamIds, and the window bounds come from the host application.
+$relation = $person->{$filter->getField()}();
+$assignments = $relation->getQuery()->whereIn(
+    $relation->getRelated()->qualifyColumn($filter->relationKeyColumn()),
+    $allowedTeamIds,
+);
+
+$filter->constrainOverlap($assignments, $relation, $lower, $upper);
+```
+
+`timeframePivotColumns()` gives the configured, unqualified pivot column names under `start` and
+`end`. The overlap predicate resolves the actual query columns via the same `qualifyPivotColumn()`
+hook as normal filtering, with the supplied relation bound to the hook.
+`timeframePrecision()` gives the configured `TimeframeFilterPrecision`. The host validates the window,
+including its order, and supplies date or timestamp strings that match the pivot storage. The overlap
+predicate binds those strings as supplied, independently of filter input and precision. A null bound
+omits that comparison, so two null bounds leave the query as supplied. For each supplied bound the
+comparison is inclusive. A null pivot start or end is open on its respective side.
+
+Put alternatives inside an AND-connected `where(fn ($query) => ...)` group. With any bound supplied,
+the helper rejects top-level builder `orWhere` clauses instead of applying the window to only part of
+the query. The caller must likewise group alternatives in raw SQL and in constraints added later.
+The host remains responsible for authorization, tenant scopes, allowed target IDs and domain rules
+for stored intervals.
 
 ## Translations
 

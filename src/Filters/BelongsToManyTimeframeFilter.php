@@ -6,11 +6,13 @@ use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 use Lacodix\LaravelModelFilter\Enums\FilterMode;
 use Lacodix\LaravelModelFilter\Enums\TimeframeFilterMode;
 use Lacodix\LaravelModelFilter\Enums\TimeframeFilterPrecision;
+use Lacodix\LaravelModelFilter\Exceptions\InvalidArgumentException;
 
 /**
  * @template TModel of Model
@@ -38,6 +40,58 @@ class BelongsToManyTimeframeFilter extends BelongsToManyFilter
     public function getPrecision(): TimeframeFilterPrecision
     {
         return $this->precision;
+    }
+
+    public function timeframePrecision(): TimeframeFilterPrecision
+    {
+        return $this->getPrecision();
+    }
+
+    /**
+     * @return array{start: string, end: string}
+     */
+    public function timeframePivotColumns(): array
+    {
+        return [
+            'start' => Str::afterLast($this->startField, '.'),
+            'end' => Str::afterLast($this->endField, '.'),
+        ];
+    }
+
+    /**
+     * Add the inclusive overlap predicate to a query that already joins the relation's pivot.
+     * A null bound leaves that side of the window open.
+     * Group query alternatives inside an AND-connected where() closure.
+     *
+     * @template TBuilder of Builder<covariant Model>
+     *
+     * @param  TBuilder $query
+     * @param  BelongsToMany<*, *> $relation
+     * @return TBuilder
+     */
+    public function constrainOverlap(Builder $query, BelongsToMany $relation, ?string $lower, ?string $upper): Builder
+    {
+        if ($lower === null && $upper === null) {
+            return $query;
+        }
+
+        foreach ($query->getQuery()->wheres as $where) {
+            if (str_starts_with(strtolower($where['boolean']), 'or')) {
+                throw new InvalidArgumentException('Group assignment alternatives inside a where() closure before applying the overlap window.');
+            }
+        }
+
+        // Bind the existing qualification hook without changing this filter's relation state.
+        $filter = clone $this;
+        $filter->relation = $relation;
+
+        return $filter->applyOverlap(
+            $query,
+            $filter->qualifyPivotColumn($this->startField),
+            $filter->qualifyPivotColumn($this->endField),
+            $lower,
+            $upper,
+        );
     }
 
     /**
@@ -171,40 +225,47 @@ class BelongsToManyTimeframeFilter extends BelongsToManyFilter
 
     protected function getTimeframeFilterQuery(Builder $query): Builder
     {
-        return $query
-            ->where(
-                fn ($query) => $query
-                    ->whereNull($this->qualifyPivotColumn($this->startField))
-                    ->orWhere(
-                        $this->qualifyPivotColumn($this->startField),
-                        '<=',
-                        $this->getTimeframeEnd()
-                    )
-            )
-            ->where(
-                fn ($query) => $query
-                    ->whereNull($this->qualifyPivotColumn($this->endField))
-                    ->orWhere(
-                        $this->qualifyPivotColumn($this->endField),
-                        '>=',
-                        $this->getTimeframeStart()
-                    )
-            );
+        $upper = $this->getTimeframeEnd();
+
+        return $this->applyOverlap(
+            $query,
+            $this->qualifyPivotColumn($this->startField),
+            $this->qualifyPivotColumn($this->endField),
+            $this->getTimeframeStart(),
+            $upper,
+        );
     }
 
     protected function getNotCurrentTimeframeQuery(Builder $query): Builder
     {
-        return $query
-            ->where(
-                fn ($query) => $query
-                    ->whereNull($this->qualifyPivotColumn($this->startField))
-                    ->orWhere($this->qualifyPivotColumn($this->startField), '<=', now()->format('Y-m-d H:i:s'))
-            )
-            ->where(
-                fn ($query) => $query
-                    ->whereNull($this->qualifyPivotColumn($this->endField))
-                    ->orWhere($this->qualifyPivotColumn($this->endField), '>=', now()->format('Y-m-d H:i:s'))
-            );
+        $now = now()->format('Y-m-d H:i:s');
+
+        return $this->applyOverlap(
+            $query,
+            $this->qualifyPivotColumn($this->startField),
+            $this->qualifyPivotColumn($this->endField),
+            $now,
+            $now,
+        );
+    }
+
+    /**
+     * @template TBuilder of Builder<covariant Model>
+     *
+     * @param  TBuilder $query
+     * @return TBuilder
+     */
+    private function applyOverlap(Builder $query, string $startColumn, string $endColumn, ?string $lower, ?string $upper): Builder
+    {
+        if ($upper !== null) {
+            $query->where(fn (Builder $query) => $query->whereNull($startColumn)->orWhere($startColumn, '<=', $upper));
+        }
+
+        if ($lower !== null) {
+            $query->where(fn (Builder $query) => $query->whereNull($endColumn)->orWhere($endColumn, '>=', $lower));
+        }
+
+        return $query;
     }
 
     protected function getTimeframeStartFilterQuery(Builder $query): Builder
