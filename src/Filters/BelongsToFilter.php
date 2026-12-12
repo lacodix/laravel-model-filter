@@ -46,13 +46,7 @@ class BelongsToFilter extends SelectFilter
             throw new InvalidArgumentException('The relation model and title column must be set.');
         }
 
-        if (! class_exists($this->relationModel)) {
-            throw new InvalidArgumentException("The relation model {$this->relationModel} does not exist.");
-        }
-
-        if (! is_subclass_of($this->relationModel, Model::class)) {
-            throw new InvalidArgumentException("The relation model {$this->relationModel} is not an eloquent model.");
-        }
+        $this->configuredRelationModel();
 
         return $this->options ??= $this->relationQuery()
             ->pluck($this->idColumn, $this->titleColumn)
@@ -69,6 +63,28 @@ class BelongsToFilter extends SelectFilter
      */
     public function relationQuery(): Builder
     {
-        return $this->relationModel::query();
+        $model = $this->configuredRelationModel();
+
+        return $model::query();
+    }
+
+    /**
+     * @return class-string<Model>
+     */
+    private function configuredRelationModel(): string
+    {
+        if (! isset($this->relationModel)) {
+            throw new InvalidArgumentException('The relation model must be set.');
+        }
+
+        if (! class_exists($this->relationModel)) {
+            throw new InvalidArgumentException("The relation model {$this->relationModel} does not exist.");
+        }
+
+        if (! is_subclass_of($this->relationModel, Model::class)) {
+            throw new InvalidArgumentException("The relation model {$this->relationModel} is not an eloquent model.");
+        }
+
+        return $this->relationModel;
     }
 }

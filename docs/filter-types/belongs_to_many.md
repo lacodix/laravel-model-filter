@@ -76,6 +76,17 @@ situations you can overwrite the method `relationQuery`
     }
 ```
 
+## Server-side assignment targets
+
+Use a configured `BelongsToManyFilter` to discover the relation and its target columns.
+
+- `getField()` returns the relation method name on the parent model.
+- `relationKeyColumn()` and `relationTitleColumn()` return the configured option value and raw label columns. The key defaults to `id`.
+- `relationQuery()` returns the target query used for options, including any scopes added by a subclass. `relationModel()` returns that query's Eloquent model class, including when a subclass supplies its own query.
+- `options()` still returns the select's label-to-value map, including any `mapTitle()` transformation.
+
+The host application is responsible for authorizing the parent records, relation targets, and selected IDs. For dated assignments, see [applying an assignment overlap predicate](../extended-filters/belongs_to_many_timeframe.md#applying-an-assignment-overlap-predicate).
+
 ## Filter Modes
 
 - FilterMode::EQUAL
